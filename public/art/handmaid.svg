@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 320" role="img">
+  <title>Midna</title>
+  <rect width="240" height="320" fill="#12383f"/>
+  <ellipse cx="120" cy="156" rx="96" ry="112" fill="#0e2c31"/>
+  <ellipse cx="120" cy="138" rx="72" ry="80" fill="none" stroke="#c6a15a" stroke-width="1.6" opacity="0.9"/>
+  
+    <path d="M28 168 C20 40 86 8 120 28 C150 4 230 36 214 150 C250 80 236 210 188 188 C170 40 70 48 52 160 Z" fill="#e07a2f"/>
+    <path d="M70 150 C78 96 168 90 176 156 C160 120 90 118 70 150 Z" fill="#f2d2b0"/>
+    <ellipse cx="128" cy="132" rx="16" ry="10" fill="#f7f1e6"/>
+    <circle cx="132" cy="132" r="5" fill="#9d3140"/>
+    <path d="M108 156 H146" stroke="#1c140c" stroke-width="2"/>
+    <path d="M96 188 H150 L140 280 H104 Z" fill="#1a1c22"/>
+    <polygon points="104,210 120,236 136,210" fill="#e07a2f"/>
+    <polygon points="92,240 112,268 108,230" fill="#e07a2f"/>
+    <polygon points="150,236 168,270 140,250" fill="#e07a2f"/>
+    
+</svg>

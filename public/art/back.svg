@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 320" role="img">
+  <title>Face down letter</title>
+  <rect width="240" height="320" fill="#12383f"/>
+  <rect x="36" y="48" width="168" height="224" fill="#f3e6c9"/>
+  <path d="M36 48 L120 132 L204 48" fill="#e7d3a8"/>
+  <path d="M36 48 L120 132 L204 48" fill="none" stroke="#c6a15a" stroke-width="3"/>
+  <circle cx="120" cy="196" r="28" fill="#9d3140"/>
+  <circle cx="120" cy="196" r="16" fill="none" stroke="#e6c27a" stroke-width="2"/>
+  <path d="M132 214 C156 176 176 160 196 140" fill="none" stroke="#5c3b22" stroke-width="3" stroke-linecap="round"/>
+  <path d="M188 132 L202 138 L194 150 Z" fill="#5c3b22"/>
+</svg>

@@ -1,0 +1,22 @@
+# Love Letter
+
+An unofficial fan table for Love Letter, for two to six players, in a browser.
+
+Love Letter is published by Z-Man Games. The ten portraits are original drawings of characters from The Legend of Zelda, which is Nintendo’s. This project is not affiliated with Z-Man Games or Nintendo, and it does not include the rulebook.
+
+There are no accounts. The host opens a table, shares a four-letter code, and deals. A guest who drops out can sit back down in the same seat. If they stay away, the computer plays that seat.
+
+## Play on this machine
+
+```bash
+npm install
+npm start
+```
+
+Open `http://localhost:8792`. The port is `PORT` if you set it.
+
+`npm test` runs the rules and the room tests. `npm run smoke` plays a short game over a real socket.
+
+## Deck
+
+The full deck is the 21-card bag edition: Spy, Guard, Priest, Baron, Handmaid, Prince, Chancellor, King, Countess, and Princess. The classic game, for two to four players, removes one Guard, both Chancellors, and both Spies. Favor to win is 6, 5, 4, 3, and 3 for two through six players.

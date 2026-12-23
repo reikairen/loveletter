@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 320" role="img">
+  <title>Sidon</title>
+  <rect width="240" height="320" fill="#12383f"/>
+  <ellipse cx="120" cy="156" rx="96" ry="112" fill="#0e2c31"/>
+  <ellipse cx="120" cy="138" rx="72" ry="80" fill="none" stroke="#c6a15a" stroke-width="1.6" opacity="0.9"/>
+  
+    <polygon points="120,28 148,78 120,64 92,78" fill="#9d3140"/>
+    <ellipse cx="120" cy="140" rx="58" ry="64" fill="#9ec4d4"/>
+    <path d="M78 150 Q120 196 162 150 Q120 176 78 150 Z" fill="#d7eef2"/>
+    <path d="M100 168 Q120 180 140 168" fill="none" stroke="#1c140c" stroke-width="2"/>
+    <circle cx="100" cy="128" r="4" fill="#1c140c"/>
+    <circle cx="142" cy="128" r="4" fill="#1c140c"/>
+    <path d="M64 132 H86" stroke="#7aa0b0" stroke-width="3"/>
+    <path d="M64 146 H86" stroke="#7aa0b0" stroke-width="3"/>
+    <path d="M156 132 H178" stroke="#7aa0b0" stroke-width="3"/>
+    <path d="M156 146 H178" stroke="#7aa0b0" stroke-width="3"/>
+    <path d="M58 210 H182 L168 300 H72 Z" fill="#7eafc4"/>
+    <path d="M78 214 H162" stroke="#e6c27a" stroke-width="8"/>
+    <circle cx="120" cy="214" r="8" fill="#e6c27a"/>
+    
+</svg>

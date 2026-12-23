@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 320" role="img">
+  <title>King Rhoam</title>
+  <rect width="240" height="320" fill="#12383f"/>
+  <ellipse cx="120" cy="156" rx="96" ry="112" fill="#0e2c31"/>
+  <ellipse cx="120" cy="138" rx="72" ry="80" fill="none" stroke="#c6a15a" stroke-width="1.6" opacity="0.9"/>
+  
+    <path d="M72 92 H96 L104 64 L120 92 L136 64 L144 92 H168 L160 108 H80 Z" fill="#e6c27a"/>
+    <ellipse cx="120" cy="128" rx="40" ry="36" fill="#d2b48a"/>
+    <path d="M80 120 H160 L168 168 H72 Z" fill="#f4efe4"/>
+    <path d="M86 168 Q120 230 154 168 Q120 250 86 168 Z" fill="#f4efe4"/>
+    <circle cx="104" cy="124" r="3" fill="#1c140c"/>
+    <circle cx="136" cy="124" r="3" fill="#1c140c"/>
+    <path d="M78 150 H162" stroke="#c6a15a" stroke-width="4"/>
+    <path d="M64 176 H176 L160 300 H80 Z" fill="#1d4e86"/>
+    <circle cx="120" cy="210" r="10" fill="#e6c27a"/>
+    
+</svg>

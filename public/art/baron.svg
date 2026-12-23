@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 320" role="img">
+  <title>Ganondorf</title>
+  <rect width="240" height="320" fill="#12383f"/>
+  <ellipse cx="120" cy="156" rx="96" ry="112" fill="#0e2c31"/>
+  <ellipse cx="120" cy="138" rx="72" ry="80" fill="none" stroke="#c6a15a" stroke-width="1.6" opacity="0.9"/>
+  
+    <path d="M52 150 C48 40 196 36 188 150 L176 96 L150 70 L120 92 L86 64 L62 110 Z" fill="#9d3140"/>
+    <ellipse cx="120" cy="142" rx="46" ry="48" fill="#c4a06a"/>
+    <path d="M78 128 Q120 108 162 128" fill="none" stroke="#1c140c" stroke-width="4"/>
+    <circle cx="102" cy="140" r="3.5" fill="#1c140c"/>
+    <circle cx="140" cy="140" r="3.5" fill="#1c140c"/>
+    <path d="M100 168 H140" stroke="#6b3a22" stroke-width="3"/>
+    <path d="M70 150 H170" stroke="#e6c27a" stroke-width="6"/>
+    <path d="M48 196 H192 L176 300 H64 Z" fill="#1a1c22"/>
+    <path d="M48 196 H192 L176 230 H64 Z" fill="#3a2a22"/>
+    <rect x="108" y="214" width="24" height="28" fill="#c6a15a"/>
+    
+</svg>

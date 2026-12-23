@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 320" role="img">
+  <title>Purah</title>
+  <rect width="240" height="320" fill="#12383f"/>
+  <ellipse cx="120" cy="156" rx="96" ry="112" fill="#0e2c31"/>
+  <ellipse cx="120" cy="138" rx="72" ry="80" fill="none" stroke="#c6a15a" stroke-width="1.6" opacity="0.9"/>
+  
+    <circle cx="168" cy="86" r="26" fill="#9d3140"/>
+    <path d="M146 86 H196" stroke="#e6c27a" stroke-width="3"/>
+    <ellipse cx="116" cy="140" rx="40" ry="42" fill="#f0c2a0"/>
+    <path d="M78 120 C90 70 150 68 160 110 L150 96 L90 100 Z" fill="#9d3140"/>
+    <circle cx="98" cy="136" r="16" fill="none" stroke="#9d3140" stroke-width="4"/>
+    <circle cx="138" cy="136" r="16" fill="none" stroke="#9d3140" stroke-width="4"/>
+    <path d="M114 136 H122" stroke="#9d3140" stroke-width="4"/>
+    <circle cx="98" cy="136" r="3" fill="#1c140c"/>
+    <circle cx="138" cy="136" r="3" fill="#1c140c"/>
+    <path d="M104 162 Q116 170 132 160" fill="none" stroke="#9d3140" stroke-width="2"/>
+    <path d="M70 186 H168 L160 300 H78 Z" fill="#f4efe4"/>
+    <path d="M108 186 H132 L128 230 H112 Z" fill="#f0c2a0"/>
+    <rect x="92" y="214" width="52" height="8" fill="#9d3140"/>
+    
+</svg>

@@ -1,0 +1,20 @@
+# Render blueprint: one web service, no database. Games live in memory.
+services:
+  - type: web
+    name: love-letter
+    runtime: node
+    # Free: no charge, but the service sleeps after about 15 minutes without visitors and takes
+    # up to a minute to wake. Change to "starter" for a server that is always on.
+    plan: free
+    region: frankfurt
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /healthz
+    # Every push to the linked branch deploys. A deploy restarts the server and ends games in
+    # progress, so push when nobody is playing.
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: SESSION_SECRET
+        generateValue: true # signs guest identities, so a seat survives a restart

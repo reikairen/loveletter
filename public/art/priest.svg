@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 320" role="img">
+  <title>Impa</title>
+  <rect width="240" height="320" fill="#12383f"/>
+  <ellipse cx="120" cy="156" rx="96" ry="112" fill="#0e2c31"/>
+  <ellipse cx="120" cy="138" rx="72" ry="80" fill="none" stroke="#c6a15a" stroke-width="1.6" opacity="0.9"/>
+  
+    <circle cx="120" cy="78" r="22" fill="#f4efe4"/>
+    <path d="M78 100 C90 70 150 70 162 100 L170 150 L70 150 Z" fill="#f4efe4"/>
+    <ellipse cx="120" cy="132" rx="34" ry="38" fill="#c9a27a"/>
+    <path d="M96 124 H110" stroke="#1c140c" stroke-width="2"/>
+    <path d="M130 124 H144" stroke="#1c140c" stroke-width="2"/>
+    <path d="M108 152 H132" stroke="#1c140c" stroke-width="2"/>
+    <polygon points="120,86 126,96 120,106 114,96" fill="#9d3140"/>
+    <path d="M64 168 H176 L166 292 H74 Z" fill="#f4efe4"/>
+    <path d="M108 168 H132 L138 292 H102 Z" fill="#9d3140"/>
+    <path d="M70 190 H170" stroke="#9d3140" stroke-width="6"/>
+    
+</svg>

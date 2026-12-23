@@ -1,0 +1,4 @@
+node_modules/
+.env
+*.log
+LL_Rulebook_with_Bag.pdf
