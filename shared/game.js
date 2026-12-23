@@ -1,4 +1,4 @@
-import { BY_KEY, CHARACTERS, CLASSIC_MAX, FAVOR_TO_WIN, MAX_PLAYERS, MIN_PLAYERS, copiesOf, needsTarget } from './rules.js';
+import { CHARACTERS, CLASSIC_MAX, FAVOR_TO_WIN, MAX_PLAYERS, MIN_PLAYERS, cardTitle, copiesOf, needsTarget } from './rules.js';
 
 const show = (card) => (card ? { id: card.id, key: card.key, value: card.value } : null);
 
@@ -13,6 +13,7 @@ export class Game {
       throw new Error('Love Letter needs 2 to 6 players.');
     }
     this.edition = opts.edition === 'classic' ? 'classic' : 'full';
+    this.theme = opts.theme === 'microfilm' ? 'microfilm' : 'court';
     if (this.edition === 'classic' && players.length > CLASSIC_MAX) {
       throw new Error('The classic deck is for 2 to 4 players.');
     }
@@ -81,7 +82,7 @@ export class Game {
     const card = hand.find((item) => item.id === body.cardId);
     if (!card) return fail('That card is not in your hand.');
     const must = this.forced(playerId);
-    if (must && card.id !== must.id) return fail('The Countess must be played while you hold the King or a Prince.');
+    if (must && card.id !== must.id) return fail(`The ${this.title('countess')} must be played while you hold the ${this.title('king')} or a ${this.title('prince')}.`);
 
     const options = this.targetIds(playerId, card.key);
     let target = null;
@@ -90,7 +91,7 @@ export class Game {
       target = body.targetId;
     }
     if (card.key === 'guard' && options.length) {
-      if (!GUESS_OK.has(body.guess)) return fail('Name a character other than the Guard.');
+      if (!GUESS_OK.has(body.guess)) return fail(`Name a character other than the ${this.title('guard')}.`);
     }
 
     this.hands[playerId] = hand.filter((item) => item.id !== card.id);
@@ -121,7 +122,8 @@ export class Game {
     // order[0] is drawn first: it sits above the cards placed after it.
     for (const card of returning) this.deck.push(card);
     this.phase = 'play';
-    this.log(`${this.names[playerId]} puts ${bury === 1 ? 'a letter' : 'two letters'} under the deck.`);
+    const paper = this.theme === 'microfilm' ? 'card' : 'letter';
+    this.log(`${this.names[playerId]} puts ${bury === 1 ? `a ${paper}` : `two ${paper}s`} under the deck.`);
     this.finishTurn();
     this.step += 1;
     return { ok: true };
@@ -133,10 +135,15 @@ export class Game {
     return { ok: true };
   }
 
+  title(key) {
+    return cardTitle(key, this.theme);
+  }
+
   view(playerId) {
     const mine = playerId;
     return {
       edition: this.edition,
+      theme: this.theme,
       round: this.round,
       step: this.step,
       phase: this.phase,
@@ -202,7 +209,7 @@ export class Game {
     this.reveal = null;
     const who = this.names[this.currentId()];
     if (this.removed.length) {
-      const aside = this.removed.map((card) => BY_KEY[card.key].name).join(', ');
+      const aside = this.removed.map((card) => this.title(card.key)).join(', ');
       this.log(`Round ${this.round}. Set aside faceup: ${aside}. ${who} writes first.`);
     } else {
       this.log(`Round ${this.round}. ${who} writes first.`);
@@ -259,7 +266,7 @@ export class Game {
     const hands = {};
     if (reason === 'deck') {
       for (const id of alive) hands[id] = show(this.hands[id][0]);
-      const shown = alive.map((id) => `${this.names[id]} holds the ${label(this.hands[id][0])}`).join('; ');
+      const shown = alive.map((id) => `${this.names[id]} holds the ${this.hands[id][0] ? this.title(this.hands[id][0].key) : 'nothing'}`).join('; ');
       this.log(`The deck is empty. ${shown}.`);
     } else if (reason === 'last') {
       this.log(`${this.names[alive[0]]} is the last suitor in the round.`);
@@ -277,7 +284,7 @@ export class Game {
     const spy = spies.length === 1 ? spies[0] : null;
     if (spy) {
       this.tokens[spy] += 1;
-      this.log(`Only ${this.names[spy]} played a Spy and stayed in. They take a favor.`);
+      this.log(`Only ${this.names[spy]} played a ${this.title('spy')} and stayed in. They take a favor.`);
     }
 
     this.reveal = { reason, roundWinners, spy, hands };
@@ -307,12 +314,12 @@ export class Game {
 
   resolve(actor, card, target, guess) {
     const name = this.names[actor];
-    const title = BY_KEY[card.key].name;
+    const title = this.title(card.key);
     if (card.key === 'princess') {
       this.out[actor] = true;
       this.protected[actor] = false;
       this.dropHand(actor);
-      this.log(`${name} plays the Princess and is out of the round.`);
+      this.log(`${name} plays the ${this.title('princess')} and is out of the round.`);
       this.finishTurn();
       return;
     }
@@ -323,7 +330,7 @@ export class Game {
     }
     if (card.key === 'handmaid') {
       this.protected[actor] = true;
-      this.log(`${name} is veiled until their next turn.`);
+      this.log(this.theme === 'microfilm' ? `${name} is protected until their next turn.` : `${name} is veiled until their next turn.`);
       this.finishTurn();
       return;
     }
@@ -339,7 +346,7 @@ export class Game {
     const other = this.names[target];
     if (card.key === 'guard') {
       const held = this.hands[target][0];
-      const named = BY_KEY[guess].name;
+      const named = this.title(guess);
       if (held?.key === guess) {
         this.log(`${name} names the ${named}. ${other} has it and is out.`);
         this.knockOut(target);
@@ -370,7 +377,7 @@ export class Game {
         this.log(`${name} and ${other} compare hands. ${other} is out.`);
         this.knockOut(target);
       } else {
-        this.log(`${name} and ${other} compare hands. The letters are equal.`);
+        this.log(`${name} and ${other} compare hands. ${this.theme === 'microfilm' ? 'The cards are equal.' : 'The letters are equal.'}`);
       }
       this.finishTurn();
       return;
@@ -390,11 +397,11 @@ export class Game {
       if (lost) {
         this.out[target] = true;
         this.protected[target] = false;
-        this.log(`${name} makes ${other} discard the Princess. ${other} is out.`);
+        this.log(`${name} makes ${other} discard the ${this.title('princess')}. ${other} is out.`);
       } else {
         const from = this.drawReplacement(target);
-        const what = discarded[0] ? BY_KEY[discarded[0].key].name : 'a card';
-        const drew = from === 'none' ? ' There is nothing left to draw.' : from === 'reserve' ? ' The set-aside letter is drawn.' : '';
+        const what = discarded[0] ? this.title(discarded[0].key) : 'a card';
+        const drew = from === 'none' ? ' There is nothing left to draw.' : from === 'reserve' ? ` The set-aside ${this.theme === 'microfilm' ? 'card' : 'letter'} is drawn.` : '';
         this.log(`${name} makes ${other} discard the ${what} and draw again.${drew}`);
       }
       this.finishTurn();
@@ -404,13 +411,14 @@ export class Game {
   openChancellor(actor, name) {
     const n = Math.min(2, this.deck.length);
     if (n === 0) {
-      this.log(`${name} plays the Chancellor, and the deck is empty.`);
+      this.log(`${name} plays the ${this.title('chancellor')}, and the deck is empty.`);
       this.finishTurn();
       return;
     }
     for (let i = 0; i < n; i += 1) this.hands[actor].push(this.deck.shift());
     this.phase = 'chancellor';
-    this.log(n === 1 ? `${name} draws the last letter and studies the hand.` : `${name} draws two letters and studies the hand.`);
+    const paper = this.theme === 'microfilm' ? 'card' : 'letter';
+    this.log(n === 1 ? `${name} draws the last ${paper} and studies the hand.` : `${name} draws two ${paper}s and studies the hand.`);
   }
 
   drawReplacement(id) {
@@ -458,7 +466,7 @@ export class Game {
 
   targetError(key, options, actor) {
     if (key === 'prince' && options.length === 1 && options[0] === actor) {
-      return 'Everyone else is veiled or out. The Prince has to choose you.';
+      return `Everyone else is veiled or out. The ${this.title('prince')} has to choose you.`;
     }
     return 'Choose a player who is still in the round and not veiled.';
   }
@@ -479,10 +487,6 @@ function take(deck) {
   const card = deck.shift();
   if (!card) throw new Error('The deck ran out during setup.');
   return card;
-}
-
-function label(card) {
-  return card ? BY_KEY[card.key].name : 'nothing';
 }
 
 function namesOf(names, ids) {

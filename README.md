@@ -19,4 +19,6 @@ Open `http://localhost:8792`. The port is `PORT` if you set it.
 
 ## Deck
 
-The full deck is the 21-card bag edition: Spy, Guard, Priest, Baron, Handmaid, Prince, Chancellor, King, Countess, and Princess. The classic game, for two to four players, removes one Guard, both Chancellors, and both Spies. Favor to win is 6, 5, 4, 3, and 3 for two through six players.
+The full deck is the 21-card bag edition. The classic game, for two to four players, removes one Guard, both Chancellors, and both Spies. Favor to win is 6, 5, 4, 3, and 3 for two through six players.
+
+The host chooses the cards before the deal. Court uses the original portraits. Microfilm uses the printed spy deck: Sleeper, Counterintelligence, Wiretap, Checkpoint, Safe House, Handler, Cipher Clerk, Double Agent, Ambassador, and Defector. The ranks are the same.

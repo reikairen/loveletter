@@ -15,3 +15,16 @@ test('every letter has an original portrait, and the deck has a back', async () 
     assert.match(svg, /viewBox="0 0 240 320"/);
   }
 });
+
+test('the microfilm deck has a webp and a png for every card', async () => {
+  const keys = [...CHARACTERS.map((card) => card.key), 'back', 'out', 'guide'];
+  for (const key of keys) {
+    const webp = await readFile(resolve(root, 'public', 'theme', 'microfilm', `${key}.webp`));
+    assert.equal(webp.subarray(0, 4).toString('ascii'), 'RIFF');
+    assert.equal(webp.subarray(8, 12).toString('ascii'), 'WEBP');
+    const png = await readFile(resolve(root, 'public', 'theme', 'microfilm', `${key}.png`));
+    assert.equal(png.subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
+    const size = { width: png.readUInt32BE(16), height: png.readUInt32BE(20) };
+    assert.deepEqual(size, key === 'guide' ? { width: 756, height: 1056 } : { width: 640, height: 894 });
+  }
+});

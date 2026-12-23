@@ -102,7 +102,7 @@ p { margin: 0; }
 
 .stack { display: grid; gap: 0.7rem; margin-top: 1.4rem; }
 label { display: grid; gap: 0.3rem; }
-input, select {
+input:not([type="radio"]), select {
   min-height: 44px;
   padding: 0.4rem 0.6rem;
   border: 0;
@@ -111,6 +111,24 @@ input, select {
   color: var(--ink);
   color-scheme: light;
 }
+
+input[type="radio"] {
+  accent-color: var(--wax);
+  width: 1.15rem;
+  height: 1.15rem;
+  min-height: 0;
+  padding: 0;
+  background: transparent;
+}
+
+.choice-row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  min-height: 44px;
+}
+
+.field .choice-row label { display: inline; }
 
 .row { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; }
 .bar { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; justify-content: space-between; }
@@ -180,18 +198,23 @@ input, select {
 }
 
 .minis, .hand, .choices, .guesses { display: flex; flex-wrap: wrap; gap: 0.45rem; align-items: end; }
+.minis { align-items: start; }
 
 .mini {
   width: 4.3rem;
   margin: 0;
 }
-.mini img, .back {
+.mini img, .back img, .preview img, .guide img {
   width: 100%;
   height: auto;
   display: block;
   border-radius: 4px;
 }
-.mini figcaption { font-size: 0.78rem; }
+.mini figcaption {
+  font-size: 0.78rem;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
 .back { width: 4.3rem; }
 
 .hand { margin-top: 0.4rem; align-items: start; }
@@ -217,6 +240,11 @@ input, select {
 }
 .letter .who { display: block; font-size: 1.35rem; }
 .letter .role, .letter .blurb { display: block; font-family: var(--type); font-size: 0.82rem; line-height: 1.3; }
+.letter.film { padding: 0; border: 0; background: transparent; }
+.letter picture, .mini picture, .back picture, .preview picture, .guide picture { display: block; }
+.letter.film img { border-radius: 4px; }
+.guide { width: min(100%, 28rem); height: auto; margin: 0.8rem 0 0; }
+.preview { width: 4.6rem; margin-top: 0.6rem; }
 .letter[aria-pressed="true"] { outline: 3px solid var(--wax); outline-offset: 2px; }
 
 @media (prefers-reduced-motion: no-preference) {

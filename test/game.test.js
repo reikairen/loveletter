@@ -285,6 +285,25 @@ test('one card left under the Chancellor is drawn and one card is put back', () 
   assert.equal(g.hands.b.at(-1).id, back);
 });
 
+test('a microfilm table names the Defector, and a court table still names the Princess', () => {
+  const film = new Game([A, B], {
+    theme: 'microfilm',
+    rng: () => 0,
+    firstId: 'a',
+    decks: [pile(['spy', 'priest', 'baron', 'handmaid', 'princess', 'guard', 'king', 'countess'])],
+  });
+  assert.equal(film.play('a', { cardId: card(film, 'a', 'princess').id }).ok, true);
+  const filmLog = film.logLines.join('\n');
+  assert.match(filmLog, /plays the Defector/);
+  assert.doesNotMatch(filmLog, /Princess/);
+  assert.equal(film.view('a').theme, 'microfilm');
+
+  const court = game(['spy', 'priest', 'baron', 'handmaid', 'princess', 'guard', 'king', 'countess']);
+  assert.equal(court.play('a', { cardId: card(court, 'a', 'princess').id }).ok, true);
+  assert.match(court.logLines.join('\n'), /plays the Princess/);
+  assert.equal(court.view('a').theme, 'court');
+});
+
 test('playing the Princess puts you out, and the other card is not resolved', () => {
   const g = game(['spy', 'priest', 'baron', 'handmaid', 'princess', 'guard', 'king', 'countess']);
   assert.equal(g.play('a', { cardId: card(g, 'a', 'princess').id }).ok, true);

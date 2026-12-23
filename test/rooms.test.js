@@ -63,6 +63,27 @@ test('the classic deck rejects a fifth suitor', () => {
   rooms.close();
 });
 
+test('the host chooses court or microfilm, and the deal keeps that choice', () => {
+  const rooms = new Rooms();
+  const host = conn('host', 'Host');
+  const guest = conn('guest', 'Guest');
+  rooms.handle(host, { t: 'create' });
+  const code = host.state().code;
+  assert.equal(host.state().view.settings.theme, 'court');
+  rooms.handle(guest, { t: 'join', code });
+  rooms.handle(guest, { t: 'config', change: { theme: 'microfilm' } });
+  assert.equal(host.state().view.settings.theme, 'court');
+  rooms.handle(host, { t: 'config', change: { theme: 'nope' } });
+  assert.equal(host.state().view.settings.theme, 'court');
+  rooms.handle(host, { t: 'config', change: { theme: 'microfilm' } });
+  assert.equal(host.state().view.settings.theme, 'microfilm');
+  rooms.handle(host, { t: 'start' });
+  assert.equal(host.state().view.game.theme, 'microfilm');
+  rooms.handle(host, { t: 'config', change: { theme: 'court' } });
+  assert.equal(host.state().view.game.theme, 'microfilm');
+  rooms.close();
+});
+
 test('a clock that runs out plays the current letter', async () => {
   const rooms = new Rooms();
   const host = conn('host', 'Host');

@@ -1,4 +1,4 @@
-import { BY_KEY, CHARACTERS, FAVOR_TO_WIN, GUESSABLE, TIMER_CHOICES, needsTarget } from '/shared/rules.js';
+import { BY_KEY, CHARACTERS, FAVOR_TO_WIN, GUESSABLE, TIMER_CHOICES, cardTitle, needsTarget } from '/shared/rules.js';
 import { GameSocket, getName, setName } from './net.js';
 
 const app = document.querySelector('#app');
@@ -17,12 +17,27 @@ let lastSpoken = '';
 let lastLog = '';
 let lastTurn = null;
 let nameTimer = 0;
+let deckTheme = 'court';
+let rulesTheme = '';
+
+const FILM_LINES = [
+  ['princess', 'Play or discard this and you are out.'],
+  ['countess', 'Must be played with a 7 or a 5. It may be played as a bluff.'],
+  ['king', 'Swap hands with an opponent.'],
+  ['chancellor', 'Draw 2, keep 1, and bury the rest in any order.'],
+  ['prince', 'Anyone, even you, discards and redraws.'],
+  ['handmaid', 'Protected until your next turn starts.'],
+  ['baron', 'Compare in secret. The lower card is out.'],
+  ['priest', 'Secretly look at an opponent’s card.'],
+  ['guard', 'Guess any other rank. A hit knocks them out.'],
+  ['spy', 'The sole surviving player who used one gains 1 bonus token.'],
+];
 
 function blankChoice() {
   return { cardId: null, targetId: null, guess: null, keepId: null, bury: [] };
 }
 
-function fillRules() {
+function courtRules() {
   const cards = CHARACTERS.map(
     (card) => `<article class="rule-card">
       <img src="/art/${card.key}.svg" alt="" width="240" height="320">
@@ -32,7 +47,7 @@ function fillRules() {
       </div>
     </article>`,
   ).join('');
-  document.querySelector('#rules-body').innerHTML = `
+  return `
     <p>Each suitor holds one letter, draws a second, and plays one of them. Played letters stay face up. A suitor who is out discards the letter still in hand, face up, and that letter’s effect does not happen. The Princess is the exception: playing her, or discarding her, puts that suitor out at once.</p>
     <p>The round ends when one suitor is left, or when someone finishes a turn and the deck is empty. An empty deck is won by the highest letter still held. A tie gives each of those suitors a favor. The last suitor in a round wins it, and does not show the letter they still hold.</p>
     <p>If exactly one suitor who is still in the round played or discarded a Spy, that suitor takes one extra favor. Holding a Spy is not enough, and a Spy favor is not a round win.</p>
@@ -45,7 +60,34 @@ function fillRules() {
   `;
 }
 
-fillRules();
+function filmRules() {
+  const lines = FILM_LINES.map(([key, line]) => {
+    const card = BY_KEY[key];
+    return `<li>${card.value}. ${esc(cardTitle(key, 'microfilm'))}, ${card.count} in the full deck. ${esc(line)}</li>`;
+  }).join('');
+  return `
+    <p>Each agent holds one card, draws a second, and plays one of them. Played cards stay face up. An agent whose cover is blown discards the card still in hand, face up, and that card’s effect does not happen. The Defector is the exception: playing or discarding that card puts the agent out at once.</p>
+    <p>The round ends when one agent is left, or when someone finishes a turn and the deck is empty. An empty deck is won by the highest card still held. A tie gives each of those agents a favor. The last agent in a round wins it, and does not show the card they still hold.</p>
+    <p>If exactly one agent who is still in the round played or discarded a Sleeper, that agent takes one extra favor. Holding a Sleeper is not enough, and a Sleeper favor is not a round win.</p>
+    <p>Favor to win the game is 6 with two players, 5 with three, 4 with four, and 3 with five or six. With two players, three cards are set aside face up and one face down. With more players, only one card is set aside face down.</p>
+    <p>The Ambassador must be played when the other card is the Double Agent or a Handler. That rule is for the play itself. It does not decide which card the Cipher Clerk keeps.</p>
+    <p>Safe House protects you until the start of your next turn. If everyone else is protected, Counterintelligence, Wiretap, Checkpoint, and the Double Agent do nothing, and the Handler must choose you.</p>
+    <p>The classic game is for two to four players. It removes one Counterintelligence, both Cipher Clerks, and both Sleepers.</p>
+    <figure class="guide">
+      ${face('guide', { alt: '', lazy: true })}
+      <figcaption class="sr"><p>Microfilm field guide.</p><ul>${lines}</ul><p>Favor to win: 2 players need 6, 3 need 5, 4 need 4, 5 need 3, and 6 need 3.</p></figcaption>
+    </figure>
+    <p class="fine">Unofficial fan game. Love Letter is published by Z-Man Games. Microfilm is an extra set of cards for this table.</p>
+  `;
+}
+
+function syncRules(theme) {
+  if (theme === rulesTheme) return;
+  rulesTheme = theme;
+  document.querySelector('#rules-body').innerHTML = theme === 'microfilm' ? filmRules() : courtRules();
+}
+
+syncRules('court');
 
 if (!('closedBy' in HTMLDialogElement.prototype)) {
   let pressedOutside = false;
@@ -88,6 +130,7 @@ app.addEventListener('input', (event) => {
 app.addEventListener('change', (event) => {
   const el = event.target;
   if (el.name === 'edition') socket.send({ t: 'config', change: { edition: el.value } });
+  if (el.name === 'theme') socket.send({ t: 'config', change: { theme: el.value } });
   if (el.id === 'timer') socket.send({ t: 'config', change: { timer: Number(el.value) } });
 });
 
@@ -169,6 +212,9 @@ function act(data) {
 
 function render(state) {
   syncUrl(state);
+  const nextTheme = state.view?.game?.theme || state.view?.settings?.theme;
+  deckTheme = nextTheme === 'microfilm' ? 'microfilm' : 'court';
+  syncRules(deckTheme);
   syncChoice(state.view?.game);
   const saved = captureFocus();
   const connection = state.status === 'closed' || (state.status === 'connecting' && state.view);
@@ -222,19 +268,35 @@ function lobby(state) {
     return `<option value="${seconds}" ${view.settings.timer === seconds ? 'selected' : ''}>${label}</option>`;
   }).join('');
   const error = state.error ? `<p class="error-line">${esc(state.error)}</p>` : '';
+  const theme = view.settings.theme === 'microfilm' ? 'microfilm' : 'court';
+  const cardChoice = host
+    ? `<fieldset class="field">
+        <legend>Cards</legend>
+        <div class="choice-row">
+          <input type="radio" id="theme-court" name="theme" value="court" ${theme === 'court' ? 'checked' : ''}>
+          <label for="theme-court">Court</label>
+        </div>
+        <div class="choice-row">
+          <input type="radio" id="theme-film" name="theme" value="microfilm" ${theme === 'microfilm' ? 'checked' : ''}>
+          <label for="theme-film">Microfilm</label>
+        </div>
+        <div class="preview">${face('back', { alt: theme === 'microfilm' ? 'Microfilm card back' : 'Court cards' })}</div>
+      </fieldset>`
+    : `<p>Cards: ${theme === 'microfilm' ? 'Microfilm' : 'Court'}</p>`;
   const controls = host
     ? `<fieldset class="field">
         <legend>Deck</legend>
         <label><input type="radio" name="edition" value="full" ${view.settings.edition === 'full' ? 'checked' : ''}> Full deck, 2 to 6</label>
         <label><input type="radio" name="edition" value="classic" ${view.settings.edition === 'classic' ? 'checked' : ''}> Classic deck, 2 to 4</label>
       </fieldset>
+      ${cardChoice}
       <label>Turn clock <select id="timer">${timers}</select></label>
       <p class="row">
         <button type="button" data-act="add-bot" ${count >= 6 ? 'disabled' : ''}>Add a computer suitor</button>
         <button type="button" data-act="start" ${count < 2 || classicBlocked ? 'disabled' : ''}>Deal the cards</button>
       </p>
       ${classicBlocked ? '<p>The classic deck is for 2 to 4 players. Remove a suitor, or switch to the full deck.</p>' : ''}`
-    : '<p>Waiting for the host to deal.</p>';
+    : `<p>Waiting for the host to deal.</p>${cardChoice}`;
   return `<main class="lobby">
     <div class="bar">
       <img class="mark" src="/icon.svg" alt="">
@@ -261,7 +323,8 @@ function table(state) {
     .map((player) => seatBlock(player, seatById.get(player.id), game, state.playerId))
     .join('');
   const removed = game.removed.map((card) => mini(card)).join('');
-  const reserve = game.reserve ? `<img class="back" src="/art/back.svg" alt="One letter set aside face down" width="240" height="320">` : '';
+  const aside = deckTheme === 'microfilm' ? 'One card set aside face down' : 'One letter set aside face down';
+  const reserve = game.reserve ? `<div class="back">${face('back', { alt: aside })}</div>` : '';
   const error = state.error ? `<p class="error-line">${esc(state.error)}</p>` : '';
   return `<main class="table">
     <div class="board">
@@ -294,7 +357,7 @@ function table(state) {
 }
 
 function heading(game) {
-  if (game.phase === 'over') return 'The letter is accepted';
+  if (game.phase === 'over') return deckTheme === 'microfilm' ? 'The game is won' : 'The letter is accepted';
   if (game.phase === 'reveal') return `Round ${game.round} is over`;
   return `Round ${game.round}`;
 }
@@ -305,8 +368,8 @@ function turnLine(game, playerId) {
     return names.length > 1 ? `${names.join(' and ')} share the game.` : `${names[0]} has the favor of the court.`;
   }
   if (game.phase === 'reveal') return 'Look at the round, then deal the next one.';
-  if (game.phase === 'chancellor' && game.turn === playerId) return 'Keep one letter and put the rest under the deck.';
-  if (game.turn === playerId) return 'Your letter.';
+  if (game.phase === 'chancellor' && game.turn === playerId) return `Keep one ${paper()} and put the rest under the deck.`;
+  if (game.turn === playerId) return deckTheme === 'microfilm' ? 'Your card.' : 'Your letter.';
   return `Waiting for ${nameOf(game, game.turn)}.`;
 }
 
@@ -316,11 +379,14 @@ function banner(game, state) {
   const names = (reveal?.roundWinners ?? []).map((id) => esc(nameOf(game, id)));
   const winners = names.join(', ');
   const verb = names.length > 1 ? 'take' : 'takes';
-  const spy = reveal?.spy ? `<p>${esc(nameOf(game, reveal.spy))} takes the Spy’s favor.</p>` : '';
+  const spy = reveal?.spy ? `<p>${esc(nameOf(game, reveal.spy))} takes the ${esc(cardTitle('spy', deckTheme))}’s favor.</p>` : '';
   let hands = '';
   if (reveal?.reason === 'deck') {
     hands = `<div class="minis">${Object.entries(reveal.hands)
-      .map(([id, card]) => `<figure class="mini"><img src="/art/${card.key}.svg" alt="" width="240" height="320"><figcaption>${esc(nameOf(game, id))} holds ${esc(BY_KEY[card.key].character)}</figcaption></figure>`)
+      .map(([id, card]) => {
+        const caption = deckTheme === 'microfilm' ? cardTitle(card.key, deckTheme) : BY_KEY[card.key].character;
+        return `<figure class="mini">${face(card.key, { alt: '', lazy: true })}<figcaption>${esc(nameOf(game, id))} holds ${esc(caption)}</figcaption></figure>`;
+      })
       .join('')}</div>`;
   }
   const host = state.view.hostId === state.playerId;
@@ -337,22 +403,27 @@ function seatBlock(player, seat, game, playerId) {
   const extra = [
     seat?.bot ? 'computer' : '',
     seat?.auto ? 'played by the table' : '',
-    player.out ? 'out of the round' : '',
-    player.protected ? 'veiled' : '',
+    player.out ? (deckTheme === 'microfilm' ? 'cover blown' : 'out of the round') : '',
+    player.protected ? (deckTheme === 'microfilm' ? 'protected' : 'veiled') : '',
   ].filter(Boolean);
   const gems = Array.from({ length: Math.max(game.favorToWin, player.tokens) }, (_, index) =>
     `<span class="gem${index < player.tokens ? '' : ' empty'}"></span>`,
   ).join('');
   const played = player.played.map((card) => mini(card)).join('');
   const discarded = player.discarded.map((card) => mini(card)).join('');
+  const down = deckTheme === 'microfilm' ? 'Face down card' : 'Face down letter';
   const hidden = player.id === playerId
     ? ''
     : Array.from({ length: player.handCount }, (_, index) =>
-        `<img class="back" src="/art/back.svg" alt="${index === 0 ? 'Face down letter' : ''}" width="240" height="320">`,
+        `<div class="back">${face('back', { alt: index === 0 ? down : '', lazy: true })}</div>`,
       ).join('');
+  const blown = player.out && deckTheme === 'microfilm'
+    ? `<div class="minis"><figure class="mini">${face('out', { alt: '', lazy: true })}</figure></div>`
+    : '';
   return `<li class="seat ${classes}">
     <h2>${esc(player.name)}</h2>
     ${extra.length ? `<p>${extra.join(', ')}</p>` : ''}
+    ${blown}
     <p class="gems" aria-label="${player.tokens} of ${game.favorToWin} favor">${gems}</p>
     ${played ? `<p>Played</p><div class="minis">${played}</div>` : ''}
     ${discarded ? `<p>Discarded</p><div class="minis">${discarded}</div>` : ''}
@@ -369,10 +440,10 @@ function actions(game, playerId) {
   const you = game.you;
   if (you.must) choice.cardId = you.must;
   const cards = you.hand
-    .map((card) => {
+    .map((card, index) => {
       const locked = you.must && card.id !== you.must;
-      return `<button type="button" class="letter" data-act="card" data-id="${esc(card.id)}" data-focus="card-${esc(card.id)}" aria-pressed="${choice.cardId === card.id}" ${locked ? 'disabled' : ''}>
-        ${portrait(card)}
+      return `<button type="button" class="letter${deckTheme === 'microfilm' ? ' film' : ''}" data-act="card" data-id="${esc(card.id)}" data-focus="card-${esc(card.id)}" aria-pressed="${choice.cardId === card.id}" ${locked ? 'disabled' : ''}>
+        ${portrait(card, { priority: index === 0 })}
       </button>`;
     })
     .join('');
@@ -380,7 +451,7 @@ function actions(game, playerId) {
   let follow = '';
   if (selected && needsTarget(selected.key)) {
     const targets = you.targets[selected.key] ?? [];
-    if (!targets.length) follow += '<p>Everyone else is veiled, so this letter has nowhere to go.</p>';
+    if (!targets.length) follow += `<p>Everyone else is ${deckTheme === 'microfilm' ? 'protected' : 'veiled'}, so this ${paper()} has nowhere to go.</p>`;
     else {
       follow += `<div class="choices">${targets
         .map((id) => `<button type="button" class="choice" data-act="target" data-id="${esc(id)}" data-focus="target-${esc(id)}" aria-pressed="${choice.targetId === id}">${esc(id === playerId ? 'Yourself' : nameOf(game, id))}</button>`)
@@ -389,15 +460,19 @@ function actions(game, playerId) {
     if (selected.key === 'guard' && targets.length) {
       follow += `<div class="guesses">${GUESSABLE.map((key) => {
         const card = BY_KEY[key];
-        return `<button type="button" class="choice" data-act="guess" data-key="${key}" data-focus="guess-${key}" aria-pressed="${choice.guess === key}">${esc(card.character)}, the ${esc(card.name)}</button>`;
+        const name = deckTheme === 'microfilm' ? cardTitle(key, deckTheme) : `${card.character}, the ${card.name}`;
+        return `<button type="button" class="choice" data-act="guess" data-key="${key}" data-focus="guess-${key}" aria-pressed="${choice.guess === key}">${esc(name)}</button>`;
       }).join('')}</div>`;
     }
   }
   const ready = canPlay(selected, you);
-  const label = selected?.key === 'princess' ? 'Play the Princess and leave the round' : 'Play this letter';
+  const label = selected?.key === 'princess'
+    ? `Play the ${cardTitle('princess', deckTheme)} and leave the round`
+    : `Play this ${paper()}`;
+  const forced = `The ${cardTitle('countess', deckTheme)} has to be played while you hold the ${cardTitle('king', deckTheme)} or a ${cardTitle('prince', deckTheme)}.`;
   return `<section class="play">
     <h2>Your hand</h2>
-    ${you.must ? '<p>The Countess has to be played while you hold the King or a Prince.</p>' : ''}
+    ${you.must ? `<p>${esc(forced)}</p>` : ''}
     <div class="hand">${cards}</div>
     ${follow}
     <button type="button" data-act="play" data-focus="play" ${ready ? '' : 'disabled'}>${label}</button>
@@ -407,30 +482,33 @@ function actions(game, playerId) {
 
 function chancellor(game) {
   const cards = game.you.pending.cards;
+  const noun = paper();
   const buttons = cards
-    .map((card) => `<button type="button" class="letter" data-act="keep" data-id="${esc(card.id)}" data-focus="keep-${esc(card.id)}" aria-pressed="${choice.keepId === card.id}">${portrait(card)}</button>`)
+    .map((card, index) => `<button type="button" class="letter${deckTheme === 'microfilm' ? ' film' : ''}" data-act="keep" data-id="${esc(card.id)}" data-focus="keep-${esc(card.id)}" aria-pressed="${choice.keepId === card.id}">${portrait(card, { priority: index === 0 })}</button>`)
     .join('');
   const rest = cards.filter((card) => card.id !== choice.keepId);
+  const labelOf = (card) => (deckTheme === 'microfilm' ? cardTitle(card.key, deckTheme) : BY_KEY[card.key].character);
   let order = '';
   if (choice.keepId && rest.length > 1) {
-    order = `<p>Choose the letter that will be drawn sooner, then the other.</p><div class="choices">${rest
+    order = `<p>Choose the ${noun} that will be drawn sooner, then the other.</p><div class="choices">${rest
       .map((card) => {
         const place = choice.bury.indexOf(card.id);
         const text = place === -1 ? 'Put under the deck' : place === 0 ? 'Drawn sooner' : 'Drawn later';
-        return `<button type="button" class="choice" data-act="bury" data-id="${esc(card.id)}" data-focus="bury-${esc(card.id)}" aria-pressed="${place >= 0}" ${place >= 0 ? 'disabled' : ''}>${esc(BY_KEY[card.key].character)}: ${text}</button>`;
+        return `<button type="button" class="choice" data-act="bury" data-id="${esc(card.id)}" data-focus="bury-${esc(card.id)}" aria-pressed="${place >= 0}" ${place >= 0 ? 'disabled' : ''}>${esc(labelOf(card))}: ${text}</button>`;
       })
       .join('')}</div>`;
   }
   if (choice.keepId && rest.length === 1) {
-    order = `<p>${esc(BY_KEY[rest[0].key].character)} goes back under the deck.</p>`;
+    order = `<p>${esc(labelOf(rest[0]))} goes back under the deck.</p>`;
   }
   const ready = choice.keepId && choice.bury.length === cards.length - 1;
+  const clerk = cardTitle('chancellor', deckTheme);
   return `<section class="play">
-    <h2>The Chancellor</h2>
-    <p>Keep one letter. The first letter you put back is the one drawn sooner.</p>
+    <h2>The ${esc(clerk)}</h2>
+    <p>Keep one ${noun}. The first ${noun} you put back is the one drawn sooner.</p>
     <div class="hand">${buttons}</div>
     ${order}
-    <button type="button" data-act="bury-play" data-focus="bury-play" ${ready ? '' : 'disabled'}>Keep this letter</button>
+    <button type="button" data-act="bury-play" data-focus="bury-play" ${ready ? '' : 'disabled'}>Keep this ${noun}</button>
   </section>`;
 }
 
@@ -449,15 +527,39 @@ function noteList(game) {
     .map((note) => {
       const who = nameOf(game, note.targetId || note.otherId);
       const card = BY_KEY[note.card.key];
-      return `<li>You saw ${esc(who)} holding ${esc(card.character)}, the ${esc(card.name)}.</li>`;
+      const seen = deckTheme === 'microfilm'
+        ? `holding the ${cardTitle(note.card.key, deckTheme)}`
+        : `holding ${card.character}, the ${card.name}`;
+      return `<li>You saw ${esc(who)} ${esc(seen)}.</li>`;
     })
     .join('');
   return `<ul class="notes">${lines}</ul>`;
 }
 
-function portrait(card) {
+function paper() {
+  return deckTheme === 'microfilm' ? 'card' : 'letter';
+}
+
+function face(key, opts = {}) {
+  const alt = esc(opts.alt ?? '');
+  const lazy = opts.lazy ? ' loading="lazy"' : '';
+  const priority = opts.priority ? ' fetchpriority="high"' : '';
+  if (deckTheme === 'microfilm') {
+    const wide = key === 'guide' ? 756 : 640;
+    const tall = key === 'guide' ? 1056 : 894;
+    return `<picture><source type="image/webp" srcset="/theme/microfilm/${key}.webp"><img src="/theme/microfilm/${key}.png" alt="${alt}" width="${wide}" height="${tall}"${lazy}${priority}></picture>`;
+  }
+  return `<img src="/art/${key}.svg" alt="${alt}" width="240" height="320"${lazy}${priority}>`;
+}
+
+function portrait(card, opts = {}) {
   const info = BY_KEY[card.key];
-  return `<img src="/art/${card.key}.svg" alt="" width="240" height="320">
+  if (deckTheme === 'microfilm') {
+    const line = Object.fromEntries(FILM_LINES)[card.key] ?? info.blurb;
+    const alt = `${info.value}. ${cardTitle(card.key, deckTheme)}. ${line}`;
+    return face(card.key, { alt, priority: opts.priority });
+  }
+  return `${face(card.key, { alt: '', priority: opts.priority })}
     <span class="rank">${info.value}</span>
     <span class="who">${esc(info.character)}</span>
     <span class="role">${esc(info.name)}</span>
@@ -466,7 +568,8 @@ function portrait(card) {
 
 function mini(card) {
   const info = BY_KEY[card.key];
-  return `<figure class="mini"><img src="/art/${card.key}.svg" alt="" width="240" height="320"><figcaption>${esc(info.character)}</figcaption></figure>`;
+  const caption = deckTheme === 'microfilm' ? cardTitle(card.key, deckTheme) : info.character;
+  return `<figure class="mini">${face(card.key, { alt: '', lazy: true })}<figcaption>${esc(caption)}</figcaption></figure>`;
 }
 
 function nameOf(game, id) {
@@ -541,7 +644,8 @@ function captureFocus() {
 
 function restoreFocus(saved) {
   if (!saved) return;
-  const el = saved.key.startsWith('name') || saved.key === 'code' || saved.key === 'timer'
+  const byId = saved.key === 'name' || saved.key === 'code' || saved.key === 'timer' || saved.key.startsWith('theme-');
+  const el = byId
     ? document.getElementById(saved.key)
     : app.querySelector(`[data-focus="${CSS.escape(saved.key)}"]`);
   if (!el) return;

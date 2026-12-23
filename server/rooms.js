@@ -1,7 +1,7 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import { Game } from '../shared/game.js';
 import { botDecision } from '../shared/bot.js';
-import { CLASSIC_MAX, MAX_PLAYERS, MIN_PLAYERS, TIMER_CHOICES } from '../shared/rules.js';
+import { CLASSIC_MAX, MAX_PLAYERS, MIN_PLAYERS, THEMES, TIMER_CHOICES } from '../shared/rules.js';
 
 // No vowels, so a code never spells a word, and none of the letters that get misread.
 const CODE_ALPHABET = 'BCDFGHJKMNPQRSTVWXZ';
@@ -52,6 +52,7 @@ export class Rooms {
         if (!host || game) return fail('Only the host can change the settings, before the game starts.');
         const change = msg.change && typeof msg.change === 'object' ? msg.change : {};
         if (change.edition === 'full' || change.edition === 'classic') room.settings.edition = change.edition;
+        if (THEMES.includes(change.theme)) room.settings.theme = change.theme;
         if (TIMER_CHOICES.includes(change.timer)) room.settings.timer = change.timer;
         break;
       }
@@ -143,7 +144,7 @@ export class Rooms {
       hostId: conn.playerId,
       seats: new Map(),
       conns: new Map(),
-      settings: { edition: 'full', timer: 0 },
+      settings: { edition: 'full', theme: 'court', timer: 0 },
       game: null,
       timers: new Map(),
       deadline: undefined,
@@ -254,7 +255,7 @@ export class Rooms {
 
   startGame(room) {
     const roster = [...room.seats.values()].map((seat) => ({ id: seat.id, name: seat.name }));
-    room.game = new Game(roster, { edition: room.settings.edition, rng: this.rng });
+    room.game = new Game(roster, { edition: room.settings.edition, theme: room.settings.theme, rng: this.rng });
     room.deadlineKey = undefined;
   }
 

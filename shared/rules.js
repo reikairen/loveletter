@@ -114,3 +114,25 @@ export function copiesOf(key, edition) {
 export function deckSize(edition) {
   return CHARACTERS.reduce((sum, card) => sum + copiesOf(card.key, edition), 0);
 }
+
+export const THEMES = ['court', 'microfilm'];
+
+/** Names printed on the Microfilm cards. The ranks are the court deck's ranks. */
+export const MICROFILM = {
+  spy: 'Sleeper',
+  guard: 'Counterintelligence',
+  priest: 'Wiretap',
+  baron: 'Checkpoint',
+  handmaid: 'Safe House',
+  prince: 'Handler',
+  chancellor: 'Cipher Clerk',
+  king: 'Double Agent',
+  countess: 'Ambassador',
+  princess: 'Defector',
+};
+
+export function cardTitle(key, theme) {
+  const card = BY_KEY[key];
+  if (!card) return 'a card';
+  return theme === 'microfilm' ? MICROFILM[key] : card.name;
+}
