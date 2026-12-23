@@ -352,13 +352,14 @@ export class Game {
         this.knockOut(target);
       } else {
         this.log(`${name} names the ${named}. ${other} does not have it.`);
+        this.notes[actor].push({ round: this.round, step: this.step, kind: 'miss', targetId: target, guess });
       }
       this.finishTurn();
       return;
     }
     if (card.key === 'priest') {
       const seen = this.hands[target][0];
-      if (seen) this.notes[actor].push({ round: this.round, kind: 'priest', targetId: target, card: { ...seen } });
+      if (seen) this.notes[actor].push({ round: this.round, step: this.step, kind: 'priest', targetId: target, card: { ...seen } });
       this.log(`${name} looks at ${other}'s hand.`);
       this.finishTurn();
       return;
@@ -368,8 +369,8 @@ export class Game {
       const theirs = this.hands[target][0];
       const mineValue = mine?.value ?? -1;
       const theirValue = theirs?.value ?? -1;
-      if (theirs) this.notes[actor].push({ round: this.round, kind: 'baron', otherId: target, card: { ...theirs } });
-      if (mine) this.notes[target].push({ round: this.round, kind: 'baron', otherId: actor, card: { ...mine } });
+      if (theirs) this.notes[actor].push({ round: this.round, step: this.step, kind: 'baron', otherId: target, card: { ...theirs } });
+      if (mine) this.notes[target].push({ round: this.round, step: this.step, kind: 'baron', otherId: actor, card: { ...mine } });
       if (mineValue < theirValue) {
         this.log(`${name} and ${other} compare hands. ${name} is out.`);
         this.knockOut(actor);

@@ -1,5 +1,7 @@
 import { BY_KEY, CHARACTERS, FAVOR_TO_WIN, GUESSABLE, TIMER_CHOICES, cardTitle, needsTarget } from '/shared/rules.js';
-import { GameSocket, getName, setName } from './net.js';
+import { LESSONS, judge } from '/shared/practice.js';
+import { notebookFacts } from '/shared/notebook.js';
+import { GameSocket, getName, load, save, setName } from './net.js';
 
 const app = document.querySelector('#app');
 const announce = document.querySelector('#announce');
@@ -19,6 +21,11 @@ let lastTurn = null;
 let nameTimer = 0;
 let deckTheme = 'court';
 let rulesTheme = '';
+let rememberChoice = load('notebook', null);
+let forgotten = new Set();
+let notebookRound = 0;
+let practice = null;
+let practiceStamp = '';
 
 const FILM_LINES = [
   ['princess', 'Play or discard this and you are out.'],
@@ -132,6 +139,12 @@ app.addEventListener('change', (event) => {
   if (el.name === 'edition') socket.send({ t: 'config', change: { edition: el.value } });
   if (el.name === 'theme') socket.send({ t: 'config', change: { theme: el.value } });
   if (el.id === 'timer') socket.send({ t: 'config', change: { timer: Number(el.value) } });
+  if (el.id === 'remember') {
+    rememberChoice = el.checked;
+    save('notebook', el.checked);
+    if (practice) practice.remember = el.checked;
+    render(socket.state);
+  }
 });
 
 setInterval(paintClock, 250);
@@ -183,7 +196,7 @@ function act(data) {
     return;
   }
   if (data.act === 'keep') {
-    const cards = game?.you.pending?.cards ?? [];
+    const cards = (practice ? practice.game.view('you') : game)?.you.pending?.cards ?? [];
     const rest = cards.filter((card) => card.id !== data.id);
     choice.keepId = data.id;
     choice.bury = rest.length === 1 ? rest.map((card) => card.id) : [];
@@ -196,11 +209,26 @@ function act(data) {
     return;
   }
   if (data.act === 'play') {
+    if (practice) return submitPractice({ cardId: choice.cardId, targetId: choice.targetId ?? '', guess: choice.guess ?? '' });
     socket.send({ t: 'play', cardId: choice.cardId, targetId: choice.targetId ?? '', guess: choice.guess ?? '' });
     return;
   }
   if (data.act === 'bury-play') {
+    if (practice) return submitPractice({ keepId: choice.keepId, bottom: choice.bury });
     socket.send({ t: 'chancellor', keepId: choice.keepId, bottom: choice.bury });
+    return;
+  }
+  if (data.act === 'practice') return startPractice(socket.state.view?.settings?.theme === 'microfilm' ? 'microfilm' : 'court');
+  if (data.act === 'practice-leave') {
+    practice = null;
+    practiceStamp = '';
+    render(socket.state);
+    return;
+  }
+  if (data.act === 'practice-next') return advancePractice();
+  if (data.act === 'forget') {
+    (practice ? practice.forgotten : forgotten).add(data.id);
+    render(socket.state);
     return;
   }
   if (data.act === 'again' || data.act === 'start') return socket.send({ t: 'start' });
@@ -212,6 +240,21 @@ function act(data) {
 
 function render(state) {
   syncUrl(state);
+  if (practice) {
+    deckTheme = practice.theme === 'microfilm' ? 'microfilm' : 'court';
+    syncRules(deckTheme);
+    syncChoice(practice.game.view('you'));
+    const savedPractice = captureFocus();
+    app.innerHTML = practiceView();
+    restoreFocus(savedPractice);
+    focusPractice();
+    return;
+  }
+  const round = state.view?.game?.round ?? 0;
+  if (round !== notebookRound) {
+    notebookRound = round;
+    forgotten = new Set();
+  }
   const nextTheme = state.view?.game?.theme || state.view?.settings?.theme;
   deckTheme = nextTheme === 'microfilm' ? 'microfilm' : 'court';
   syncRules(deckTheme);
@@ -246,7 +289,10 @@ function gate(state) {
       <label>Table code <input id="code" name="code" maxlength="4" autocapitalize="characters" autocomplete="off" spellcheck="false"></label>
       <button type="submit" data-act="join">Sit down</button>
     </form>
-    <p class="row"><button type="button" class="quiet" data-act="rules">How to play</button></p>
+    <p class="row">
+      <button type="button" class="quiet" data-act="rules">How to play</button>
+      <button type="button" class="quiet" data-act="practice">Practice a round</button>
+    </p>
     <p class="fine">Unofficial fan game. Love Letter is published by Z-Man Games. The portraits are original drawings of Zelda characters, and this table is not affiliated with Nintendo.</p>
   </main>`;
 }
@@ -302,6 +348,7 @@ function lobby(state) {
       <img class="mark" src="/icon.svg" alt="">
       <p class="row">
         <button type="button" class="quiet" data-act="rules">How to play</button>
+        <button type="button" class="quiet" data-act="practice">Practice a round</button>
         <button type="button" class="quiet" data-act="leave">Leave the table</button>
       </p>
     </div>
@@ -350,6 +397,8 @@ function table(state) {
       ${actions(game, state.playerId)}
     </div>
     <section class="log">
+      ${memoryControl()}
+      ${remembering() ? notebookBlock(game) : ''}
       <h2>What happened</h2>
       <ol>${game.log.map((line) => `<li>${esc(line)}</li>`).join('')}</ol>
     </section>
@@ -521,7 +570,8 @@ function canPlay(card, you) {
 }
 
 function noteList(game) {
-  const notes = game.you.notes ?? [];
+  if (remembering()) return '';
+  const notes = (game.you?.notes ?? []).filter((note) => note.card);
   if (!notes.length) return '';
   const lines = notes
     .map((note) => {
@@ -644,7 +694,7 @@ function captureFocus() {
 
 function restoreFocus(saved) {
   if (!saved) return;
-  const byId = saved.key === 'name' || saved.key === 'code' || saved.key === 'timer' || saved.key.startsWith('theme-');
+  const byId = saved.key === 'name' || saved.key === 'code' || saved.key === 'timer' || saved.key === 'remember' || saved.key === 'practice-title' || saved.key.startsWith('theme-');
   const el = byId
     ? document.getElementById(saved.key)
     : app.querySelector(`[data-focus="${CSS.escape(saved.key)}"]`);
@@ -657,4 +707,186 @@ function restoreFocus(saved) {
       /* some inputs refuse a selection */
     }
   }
+}
+
+function remembering() {
+  if (practice) return practice.remember;
+  return rememberChoice === true;
+}
+
+function startPractice(theme) {
+  const deck = theme === 'microfilm' ? 'microfilm' : 'court';
+  const saved = load('notebook', null);
+  practice = {
+    index: 0,
+    beat: 0,
+    done: false,
+    feedback: '',
+    holds: [],
+    forgotten: new Set(),
+    theme: deck,
+    remember: saved === null ? true : Boolean(saved),
+    game: LESSONS[0].build(deck),
+  };
+  choice = blankChoice();
+  choiceKey = '';
+  render(socket.state);
+}
+
+function advancePractice() {
+  if (!practice) return;
+  if (practice.index + 1 >= LESSONS.length) {
+    practice = null;
+    practiceStamp = '';
+    render(socket.state);
+    return;
+  }
+  practice.index += 1;
+  practice.beat = 0;
+  practice.done = false;
+  practice.feedback = '';
+  practice.holds = [];
+  practice.forgotten = new Set();
+  practice.game = LESSONS[practice.index].build(practice.theme);
+  choice = blankChoice();
+  choiceKey = '';
+  render(socket.state);
+}
+
+function submitPractice(body) {
+  const lesson = LESSONS[practice.index];
+  const result = judge(lesson, practice.beat, practice.game, body);
+  if (!result.ok) {
+    practice.feedback = result.why;
+    speak(result.why);
+    render(socket.state);
+    return;
+  }
+  const beat = lesson.beats[practice.beat];
+  if (beat.hold) practice.holds.push(beat.hold(practice.theme));
+  practice.beat += 1;
+  practice.feedback = '';
+  if (practice.beat >= lesson.beats.length) {
+    practice.done = true;
+    const text = lesson.debrief(practice.game);
+    practice.feedback = text;
+    speak(text);
+  }
+  render(socket.state);
+}
+
+function focusPractice() {
+  if (!practice) return;
+  const stamp = `${practice.index}:${practice.beat}:${practice.done}`;
+  if (stamp === practiceStamp) return;
+  practiceStamp = stamp;
+  document.getElementById('practice-title')?.focus();
+}
+
+function memoryControl() {
+  return `<div class="choice-row">
+    <input type="checkbox" id="remember" ${remembering() ? 'checked' : ''}>
+    <label for="remember">Remember this round</label>
+  </div>`;
+}
+
+function notebookBlock(view, holds = [], bag = forgotten) {
+  const taught = holds.map((text, index) => ({
+    id: `hold-${index}`,
+    text,
+    shelf: 'From this lesson. It lasts for this deal.',
+  }));
+  const facts = [...taught, ...notebookFacts(view)].filter((fact) => fact && !bag.has(fact.id));
+  const body = facts.length
+    ? `<ul class="notebook">${facts.map((fact) => `<li>
+        <p>${esc(fact.text)}</p>
+        <p class="shelf">${esc(fact.shelf)}</p>
+        <button type="button" class="quiet" data-act="forget" data-id="${esc(fact.id)}">Let this go</button>
+      </li>`).join('')}</ul>`
+    : '<p class="shelf">Nothing to hold yet. A look, a comparison, or a missed name will land here.</p>';
+  return `<section class="notebook-wrap" aria-labelledby="notebook-title">
+    <h2 id="notebook-title">What you know</h2>
+    ${body}
+  </section>`;
+}
+
+const YOU_VERBS = {
+  writes: 'write',
+  holds: 'hold',
+  puts: 'put',
+  plays: 'play',
+  names: 'name',
+  looks: 'look',
+  draws: 'draw',
+  wins: 'win',
+  trades: 'trade',
+  makes: 'make',
+  is: 'are',
+};
+
+function asYou(line) {
+  if (!line.includes('You')) return line;
+  const next = line.replace(/\bYou (writes|holds|puts|plays|names|looks|draws|wins|trades|makes|is)\b/g, (_, verb) => `You ${YOU_VERBS[verb]}`);
+  return next.startsWith('You ')
+    ? next.replace(' and is out', ' and are out').replace(' and studies', ' and study').replace(' and takes', ' and take')
+    : next;
+}
+
+function practiceView() {
+  const lesson = LESSONS[practice.index];
+  const view = practice.game.view('you');
+  const total = LESSONS.length;
+  const number = practice.index + 1;
+  const beat = lesson.beats[Math.min(practice.beat, lesson.beats.length - 1)];
+  const prompt = typeof beat.prompt === 'function' ? beat.prompt(practice.theme) : beat.prompt;
+  const lede = practice.done ? practice.feedback : prompt;
+  const coach = !practice.done && practice.feedback ? `<p class="coach wrong">${esc(practice.feedback)}</p>` : '';
+  const closing = practice.done && typeof lesson.closing === 'function'
+    ? `<ul class="closing">${lesson.closing(practice.theme).map((line) => `<li>${esc(line)}</li>`).join('')}</ul>`
+    : '';
+  const last = number >= total;
+  const next = practice.done
+    ? `<p class="row"><button type="button" data-act="practice-next">${last ? 'Leave practice' : 'Next lesson'}</button></p>`
+    : '';
+  const removed = view.removed.map((card) => mini(card)).join('');
+  const aside = practice.theme === 'microfilm' ? 'One card set aside face down' : 'One letter set aside face down';
+  const reserve = view.reserve ? `<div class="back">${face('back', { alt: aside })}</div>` : '';
+  const seats = view.players.map((player) => seatBlock(player, null, view, 'you')).join('');
+  const memory = remembering()
+    ? notebookBlock(view, practice.holds, practice.forgotten)
+    : '<p class="shelf">Facts from this deal stay in your head. Turn this on to keep them written down.</p>';
+  const log = view.log.map((line) => `<li>${esc(asYou(line))}</li>`).join('');
+  return `<main class="table practice">
+    <div class="board">
+      <div class="bar">
+        <p class="kicker">${esc(lesson.kicker)}</p>
+        <p class="row">
+          <button type="button" class="quiet" data-act="rules">How to play</button>
+          <button type="button" class="quiet" data-act="practice-leave">Leave practice</button>
+        </p>
+      </div>
+      <h1 id="practice-title" tabindex="-1">${esc(lesson.title)}</h1>
+      <p id="lesson-label">Lesson ${number} of ${total}</p>
+      <progress id="lesson-progress" max="${total}" value="${practice.index + (practice.done ? 1 : 0)}" aria-labelledby="lesson-label"></progress>
+      <p class="lede">${esc(lede)}</p>
+      ${coach}
+      ${closing}
+      ${next}
+      <div class="felt">
+        <ol class="seats">${seats}</ol>
+        <div class="center">
+          <p>${view.deck} still in the deck</p>
+          ${reserve}
+          ${removed ? `<div class="minis">${removed}</div>` : ''}
+        </div>
+      </div>
+      ${practice.done ? '' : actions(view, 'you')}
+    </div>
+    <aside class="log">
+      ${memoryControl()}
+      ${memory}
+      <h2>What happened</h2>
+      <ol>${log}</ol>
+    </aside>
+  </main>`;
 }

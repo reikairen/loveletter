@@ -102,7 +102,7 @@ p { margin: 0; }
 
 .stack { display: grid; gap: 0.7rem; margin-top: 1.4rem; }
 label { display: grid; gap: 0.3rem; }
-input:not([type="radio"]), select {
+input:not([type="radio"]):not([type="checkbox"]), select {
   min-height: 44px;
   padding: 0.4rem 0.6rem;
   border: 0;
@@ -112,7 +112,8 @@ input:not([type="radio"]), select {
   color-scheme: light;
 }
 
-input[type="radio"] {
+input[type="radio"],
+input[type="checkbox"] {
   accent-color: var(--wax);
   width: 1.15rem;
   height: 1.15rem;
@@ -128,7 +129,61 @@ input[type="radio"] {
   min-height: 44px;
 }
 
-.field .choice-row label { display: inline; }
+.choice-row label { display: inline; }
+
+.kicker {
+  margin: 0;
+  color: var(--brass-bright);
+  font-size: 0.85rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+progress {
+  accent-color: var(--wax);
+  width: min(16rem, 100%);
+  margin: 0.35rem 0 0.2rem;
+}
+
+.coach {
+  margin: 0.6rem 0 0;
+  max-width: 62ch;
+  padding: 0.7rem 0.85rem;
+  background: var(--pool);
+}
+
+.coach.wrong { box-shadow: inset 3px 0 0 var(--wax); }
+
+.notebook-wrap { margin: 0.8rem 0 1rem; }
+
+.notebook {
+  list-style: none;
+  margin: 0.4rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.notebook li {
+  display: grid;
+  gap: 0.25rem;
+  justify-items: start;
+}
+
+.shelf {
+  margin: 0.35rem 0 0;
+  max-width: 52ch;
+  color: #d9c7a2;
+  font-size: 0.95rem;
+}
+
+.closing {
+  margin: 0.2rem 0 0.8rem;
+  padding-left: 1.1rem;
+  max-width: 62ch;
+}
+
+.closing li + li { margin-top: 0.35rem; }
 
 .row { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; }
 .bar { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; justify-content: space-between; }
