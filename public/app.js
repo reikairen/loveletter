@@ -300,21 +300,25 @@ function zoneSwitch(checked, quiet) {
 
 function gate(state) {
   const error = state.error ? `<p class="error-line">${esc(state.error)}</p>` : '';
+  const name = `<label>Your name <input id="name" name="name" maxlength="18" autocomplete="nickname" placeholder="Suitor" value="${esc(getName())}"></label>`;
+  const open = `<form class="stack">
+      ${asking ? '' : name}
+      ${state.zone ? zoneSwitch(listed) : ''}
+      <button type="submit" data-act="create">Open a table</button>
+    </form>`;
+  // Someone who came by a link means to join, so Enter after the name must not open a table.
+  const join = `<form class="stack">
+      ${asking ? name : ''}
+      <label>Table code <input id="code" name="code" maxlength="4" autocapitalize="characters" autocomplete="off" spellcheck="false" value="${esc(codeDraft)}"></label>
+      <button type="submit" data-act="join">Sit down</button>
+    </form>`;
   return `<main class="gate">
     <img class="mark" src="/icon.svg" alt="">
     <h1>${esc(brand)}</h1>
     <p class="lede">${esc(tagline)}</p>
     ${error}
     ${asking ? `<p>Enter your name, then sit down at table ${esc(invited)}.</p>` : ''}
-    <form class="stack">
-      <label>Your name <input id="name" name="name" maxlength="18" autocomplete="nickname" placeholder="Suitor" value="${esc(getName())}"></label>
-      ${state.zone ? zoneSwitch(listed) : ''}
-      <button type="submit" data-act="create">Open a table</button>
-    </form>
-    <form class="stack">
-      <label>Table code <input id="code" name="code" maxlength="4" autocapitalize="characters" autocomplete="off" spellcheck="false" value="${esc(codeDraft)}"></label>
-      <button type="submit" data-act="join">Sit down</button>
-    </form>
+    ${asking ? join + open : open + join}
     <p class="row">
       <button type="button" class="quiet" data-act="rules">How to play</button>
       <button type="button" class="quiet" data-act="practice">Practice a round</button>
