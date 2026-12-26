@@ -291,7 +291,7 @@ function render(state) {
 function zoneSwitch(checked, quiet) {
   return `<div class="choice-row">
       <input type="checkbox" id="listed" ${checked ? 'checked' : ''} aria-describedby="listed-hint">
-      <label for="listed">Show in Game Zone</label>
+      <label for="listed">Show in Zone</label>
     </div>
     <p id="listed-hint">${quiet
       ? 'Turned off because this table was quiet for 30 minutes. Turn it on to be seen again.'

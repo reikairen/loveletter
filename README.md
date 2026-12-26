@@ -15,7 +15,7 @@ npm start
 
 Open `http://localhost:8792`. The port is `PORT` if you set it.
 
-`GAME_ZONE_URL` and `GAME_ZONE_KEY` turn on the "Show in Game Zone" switch and send waiting tables there. Without both, nothing is sent.
+`GAME_ZONE_URL` and `GAME_ZONE_KEY` turn on the "Show in Zone" switch and send waiting tables there. Without both, nothing is sent.
 
 `npm test` runs the rules and the room tests. `npm run smoke` plays a short game over a real socket.
 
