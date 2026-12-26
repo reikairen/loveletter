@@ -48,7 +48,21 @@ export class GameSocket {
     this.closed = false;
     this.retry = 0;
     this.afterHello = [];
+    this.asleep = false;
     void this.open();
+    // The browser may keep this page alive behind the next one, connection and all.
+    // The table would then wait for somebody who has gone.
+    addEventListener('pagehide', () => {
+      this.asleep = true;
+      const old = this.ws;
+      this.ws = undefined;
+      old?.close();
+    });
+    addEventListener('pageshow', (event) => {
+      if (!event.persisted) return;
+      this.asleep = false;
+      void this.open();
+    });
   }
 
   set(patch) {
@@ -57,10 +71,10 @@ export class GameSocket {
   }
 
   async open() {
-    if (this.closed) return;
+    if (this.closed || this.asleep || this.ws?.readyState <= WebSocket.OPEN) return;
     this.set({ status: 'connecting' });
     const identity = await ensureIdentity();
-    if (this.closed) return;
+    if (this.closed || this.asleep || this.ws?.readyState <= WebSocket.OPEN) return;
     if (!identity) {
       this.set({ status: 'closed', error: 'Cannot reach the table. Check your connection.' });
       return this.scheduleRetry();
@@ -87,13 +101,14 @@ export class GameSocket {
   receive(msg) {
     switch (msg.t) {
       case 'welcome': {
-        this.set({ status: 'open', playerId: msg.playerId, error: undefined });
+        this.set({ status: 'open', playerId: msg.playerId, zone: msg.zone === true, error: undefined });
         const queued = this.afterHello.splice(0);
         if (this.wantCode && !queued.some((item) => item.t === 'join' || item.t === 'create')) queued.unshift({ t: 'join', code: this.wantCode });
         for (const item of queued) this.ws.send(JSON.stringify(item));
         break;
       }
       case 'state':
+        if (this.wantCode !== msg.code) save('table', msg.code);
         this.wantCode = msg.code;
         this.set({ code: msg.code, view: msg.view, clockOffset: msg.now - Date.now(), error: undefined });
         break;
@@ -107,8 +122,11 @@ export class GameSocket {
           this.ws?.close();
           return;
         }
-        if (/no game with the code/i.test(msg.message)) this.wantCode = undefined;
-        this.set({ error: msg.message });
+        // The seat is not there any more, so neither is the table on this screen.
+        if (msg.gone) {
+          this.wantCode = undefined;
+          this.set({ code: undefined, view: undefined, error: msg.message });
+        } else this.set({ error: msg.message });
         break;
       default:
         break;

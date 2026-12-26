@@ -111,8 +111,12 @@ if (!('closedBy' in HTMLDialogElement.prototype)) {
 }
 
 const invited = location.pathname.match(/^\/g\/([A-Za-z]{4})\/?$/)?.[1]?.toUpperCase() ?? '';
+// Someone new gives a name before sitting down. A seat this browser already has comes straight back.
+let asking = Boolean(invited) && !getName().trim() && load('table', null) !== invited;
+let codeDraft = invited;
+let listed = load('listed', true);
 const socket = new GameSocket((state) => render(state));
-if (invited) socket.wantCode = invited;
+if (invited && !asking) socket.wantCode = invited;
 
 app.addEventListener('click', (event) => {
   const el = event.target.closest('[data-act]');
@@ -128,6 +132,7 @@ app.addEventListener('submit', (event) => {
 });
 
 app.addEventListener('input', (event) => {
+  if (event.target.id === 'code') codeDraft = event.target.value;
   if (event.target.id !== 'name') return;
   setName(event.target.value);
   clearTimeout(nameTimer);
@@ -139,6 +144,11 @@ app.addEventListener('change', (event) => {
   if (el.name === 'edition') socket.send({ t: 'config', change: { edition: el.value } });
   if (el.name === 'theme') socket.send({ t: 'config', change: { theme: el.value } });
   if (el.id === 'timer') socket.send({ t: 'config', change: { timer: Number(el.value) } });
+  if (el.id === 'listed') {
+    listed = el.checked;
+    save('listed', listed);
+    if (socket.state.view) socket.send({ t: 'config', change: { listed } });
+  }
   if (el.id === 'remember') {
     rememberChoice = el.checked;
     save('notebook', el.checked);
@@ -157,13 +167,15 @@ function act(data) {
     return;
   }
   if (data.act === 'create') {
+    asking = false;
     const name = document.querySelector('#name');
     if (name) setName(name.value);
     socket.rename();
-    socket.send({ t: 'create' });
+    socket.send({ t: 'create', listed });
     return;
   }
   if (data.act === 'join') {
+    asking = false;
     const name = document.querySelector('#name');
     const code = document.querySelector('#code');
     if (name) setName(name.value);
@@ -239,6 +251,7 @@ function act(data) {
 }
 
 function render(state) {
+  if (state.code) codeDraft = '';
   syncUrl(state);
   if (practice) {
     deckTheme = practice.theme === 'microfilm' ? 'microfilm' : 'court';
@@ -274,6 +287,17 @@ function render(state) {
   restoreFocus(saved);
 }
 
+/** The host's choice is remembered, so a private table is never shown, even for a moment. */
+function zoneSwitch(checked, quiet) {
+  return `<div class="choice-row">
+      <input type="checkbox" id="listed" ${checked ? 'checked' : ''} aria-describedby="listed-hint">
+      <label for="listed">Show in Game Zone</label>
+    </div>
+    <p id="listed-hint">${quiet
+      ? 'Turned off because this table was quiet for 30 minutes. Turn it on to be seen again.'
+      : 'Anyone there can see your name and take a free seat. Turn this off to play by code only.'}</p>`;
+}
+
 function gate(state) {
   const error = state.error ? `<p class="error-line">${esc(state.error)}</p>` : '';
   return `<main class="gate">
@@ -281,12 +305,14 @@ function gate(state) {
     <h1>${esc(brand)}</h1>
     <p class="lede">${esc(tagline)}</p>
     ${error}
+    ${asking ? `<p>Enter your name, then sit down at table ${esc(invited)}.</p>` : ''}
     <form class="stack">
       <label>Your name <input id="name" name="name" maxlength="18" autocomplete="nickname" placeholder="Suitor" value="${esc(getName())}"></label>
+      ${state.zone ? zoneSwitch(listed) : ''}
       <button type="submit" data-act="create">Open a table</button>
     </form>
     <form class="stack">
-      <label>Table code <input id="code" name="code" maxlength="4" autocapitalize="characters" autocomplete="off" spellcheck="false"></label>
+      <label>Table code <input id="code" name="code" maxlength="4" autocapitalize="characters" autocomplete="off" spellcheck="false" value="${esc(codeDraft)}"></label>
       <button type="submit" data-act="join">Sit down</button>
     </form>
     <p class="row">
@@ -336,6 +362,7 @@ function lobby(state) {
         <label><input type="radio" name="edition" value="classic" ${view.settings.edition === 'classic' ? 'checked' : ''}> Classic deck, 2 to 4</label>
       </fieldset>
       ${cardChoice}
+      ${view.zone ? zoneSwitch(view.settings.listed, view.quiet) : ''}
       <label>Turn clock <select id="timer">${timers}</select></label>
       <p class="row">
         <button type="button" data-act="add-bot" ${count >= 6 ? 'disabled' : ''}>Add a computer suitor</button>
@@ -678,7 +705,7 @@ function paintClock() {
 }
 
 function syncUrl(state) {
-  if (!state.code && invited && state.status !== 'open' && !state.error) return;
+  if (!state.code && invited && (state.status !== 'open' || asking) && !state.error) return;
   const want = state.code ? `/g/${state.code}` : '/';
   const here = location.pathname.replace(/\/$/, '') || '/';
   if (here !== want && (state.code || here.startsWith('/g/'))) history.replaceState(null, '', want);
@@ -694,7 +721,7 @@ function captureFocus() {
 
 function restoreFocus(saved) {
   if (!saved) return;
-  const byId = saved.key === 'name' || saved.key === 'code' || saved.key === 'timer' || saved.key === 'remember' || saved.key === 'practice-title' || saved.key.startsWith('theme-');
+  const byId = saved.key === 'name' || saved.key === 'code' || saved.key === 'timer' || saved.key === 'remember' || saved.key === 'listed' || saved.key === 'practice-title' || saved.key.startsWith('theme-');
   const el = byId
     ? document.getElementById(saved.key)
     : app.querySelector(`[data-focus="${CSS.escape(saved.key)}"]`);

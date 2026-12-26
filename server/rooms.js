@@ -7,6 +7,8 @@ import { CLASSIC_MAX, MAX_PLAYERS, MIN_PLAYERS, THEMES, TIMER_CHOICES } from '..
 const CODE_ALPHABET = 'BCDFGHJKMNPQRSTVWXZ';
 const BOT_NAMES = ['Beedle', 'Kass', 'Malon', 'Hestu', 'Kilton'];
 
+const QUIET_LOBBY_MS = 30 * 60_000;
+
 /**
  * Seats, clocks, computer suitors, and reconnection.
  * The cards themselves live in shared/game.js.
@@ -23,10 +25,34 @@ export class Rooms {
     this.revealMs = opts.revealMs ?? 6_000;
     this.botDelayMs = opts.botDelayMs ?? [700, 1400];
     this.rng = opts.rng ?? Math.random;
+    this.quietLobbyMs = opts.quietLobbyMs ?? QUIET_LOBBY_MS;
+    /** True when this server tells Game Zone about waiting tables. */
+    this.zone = opts.zone ?? false;
   }
 
   get roomCount() {
     return this.rooms.size;
+  }
+
+  /** Tables a stranger could sit down at now. Game Zone shows these. */
+  waitingTables() {
+    const waiting = [];
+    for (const room of this.rooms.values()) {
+      const capacity = room.settings.edition === 'classic' ? CLASSIC_MAX : MAX_PLAYERS;
+      if (room.game || !room.settings.listed || room.seats.size >= capacity || !room.conns.has(room.hostId)) continue;
+      waiting.push({ code: room.code, host: room.seats.get(room.hostId).name, seats: room.seats.size, capacity });
+    }
+    return waiting;
+  }
+
+  /** Someone used the lobby. A forgotten tab would otherwise keep it on show, and Game Zone awake, all night. */
+  touch(room) {
+    this.timer(room, 'quiet', this.quietLobbyMs, () => {
+      if (room.game || !room.settings.listed) return;
+      room.settings.listed = false;
+      room.quiet = true;
+      this.sync(room);
+    });
   }
 
   handle(conn, msg) {
@@ -39,7 +65,7 @@ export class Rooms {
   }
 
   dispatch(conn, msg) {
-    if (msg.t === 'create') return this.create(conn);
+    if (msg.t === 'create') return this.create(conn, msg.listed !== false);
     if (msg.t === 'join') return this.join(conn, typeof msg.code === 'string' ? msg.code.slice(0, 16) : '');
     const room = conn.room ? this.rooms.get(conn.room) : undefined;
     if (!room) return conn.send({ t: 'error', message: 'You are not at a table.' });
@@ -47,6 +73,7 @@ export class Rooms {
     const fail = (message) => conn.send({ t: 'error', message });
     const host = room.hostId === id;
     const game = room.game;
+    this.touch(room);
     switch (msg.t) {
       case 'config': {
         if (!host || game) return fail('Only the host can change the settings, before the game starts.');
@@ -54,6 +81,10 @@ export class Rooms {
         if (change.edition === 'full' || change.edition === 'classic') room.settings.edition = change.edition;
         if (THEMES.includes(change.theme)) room.settings.theme = change.theme;
         if (TIMER_CHOICES.includes(change.timer)) room.settings.timer = change.timer;
+        if (typeof change.listed === 'boolean') {
+          room.settings.listed = change.listed;
+          room.quiet = false;
+        }
         break;
       }
       case 'add-bot': {
@@ -129,10 +160,11 @@ export class Rooms {
     const seat = room.seats.get(conn.playerId);
     if (!seat || seat.bot) return;
     seat.name = uniqueName(room, seat.id, conn.name);
+    this.touch(room);
     this.sync(room);
   }
 
-  create(conn) {
+  create(conn, listed) {
     this.detach(conn);
     if (this.rooms.size >= this.maxRooms) return conn.send({ t: 'error', message: 'Too many tables are open right now. Try again in a few minutes.' });
     let code;
@@ -144,8 +176,9 @@ export class Rooms {
       hostId: conn.playerId,
       seats: new Map(),
       conns: new Map(),
-      settings: { edition: 'full', theme: 'court', timer: 0 },
+      settings: { edition: 'full', theme: 'court', timer: 0, listed },
       game: null,
+      quiet: false,
       timers: new Map(),
       deadline: undefined,
       deadlineKey: undefined,
@@ -157,7 +190,7 @@ export class Rooms {
   join(conn, rawCode) {
     const code = rawCode.toUpperCase().replace(/[^A-Z]/g, '');
     const room = this.rooms.get(code);
-    if (!room) return conn.send({ t: 'error', message: `There is no game with the code ${code || rawCode}.` });
+    if (!room) return conn.send({ t: 'error', message: `There is no game with the code ${code || rawCode}.`, gone: true });
     if (conn.room !== code) this.detach(conn);
     this.attach(conn, room);
   }
@@ -165,10 +198,11 @@ export class Rooms {
   attach(conn, room) {
     let seat = room.seats.get(conn.playerId);
     if (!seat) {
-      if (room.game) return conn.send({ t: 'error', message: 'That game has already started.' });
-      if (room.seats.size >= MAX_PLAYERS) return conn.send({ t: 'error', message: 'That game is full.' });
+      if (room.game) return conn.send({ t: 'error', message: 'That game has already started.', gone: true });
+      if (room.seats.size >= MAX_PLAYERS) return conn.send({ t: 'error', message: 'That game is full.', gone: true });
       seat = { id: conn.playerId, name: conn.name, bot: false, connected: true, auto: false };
       room.seats.set(seat.id, seat);
+      this.touch(room);
     }
     if (!room.game) seat.name = uniqueName(room, seat.id, conn.name);
     seat.connected = true;
@@ -348,6 +382,8 @@ export class Rooms {
       view: {
         hostId: room.hostId,
         settings: room.settings,
+        zone: this.zone,
+        quiet: room.quiet,
         seats: [...room.seats.values()].map((seat) => ({
           id: seat.id,
           name: seat.name,

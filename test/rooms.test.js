@@ -152,3 +152,114 @@ test('computer suitors can finish a table', async () => {
   assert.ok(rooms.rooms.get(code).game.winners.length >= 1);
   rooms.close();
 });
+
+function lobby(create = {}, opts = {}) {
+  const rooms = new Rooms({ zone: true, ...opts });
+  const a = conn('a', 'Ann');
+  rooms.handle(a, { t: 'create', ...create });
+  return { rooms, a, code: a.state().code };
+}
+
+test('a new table waits in Game Zone unless its host said no when creating it', () => {
+  const open = lobby();
+  assert.deepEqual(open.rooms.waitingTables(), [{ code: open.code, host: 'Ann', seats: 1, capacity: 6 }]);
+  assert.equal(open.a.state().view.settings.listed, true);
+  assert.equal(open.a.state().view.zone, true);
+  open.rooms.close();
+  const hidden = lobby({ listed: false });
+  assert.deepEqual(hidden.rooms.waitingTables(), []);
+  hidden.rooms.close();
+});
+
+test('only the host can show or hide the table, and other settings leave it alone', () => {
+  const { rooms, a, code } = lobby();
+  const b = conn('b');
+  rooms.handle(b, { t: 'join', code });
+  rooms.handle(b, { t: 'config', change: { listed: false } });
+  assert.equal(rooms.waitingTables()[0].seats, 2);
+  rooms.handle(a, { t: 'config', change: { listed: false } });
+  assert.deepEqual(rooms.waitingTables(), []);
+  rooms.handle(a, { t: 'config', change: { timer: 60 } });
+  rooms.handle(a, { t: 'config', change: { listed: 'yes' } });
+  assert.deepEqual(rooms.waitingTables(), []);
+  rooms.handle(a, { t: 'config', change: { listed: true } });
+  assert.equal(rooms.waitingTables().length, 1);
+  rooms.close();
+});
+
+test('full and started tables are not waiting, and computer players fill seats', () => {
+  const { rooms, a } = lobby();
+  for (let i = 0; i < 4; i += 1) rooms.handle(a, { t: 'add-bot' });
+  assert.equal(rooms.waitingTables()[0].seats, 5);
+  rooms.handle(a, { t: 'add-bot' });
+  assert.deepEqual(rooms.waitingTables(), []);
+  rooms.handle(a, { t: 'remove-bot', id: a.state().view.seats.find((s) => s.bot).id });
+  assert.equal(rooms.waitingTables().length, 1);
+  rooms.handle(a, { t: 'start' });
+  assert.deepEqual(rooms.waitingTables(), []);
+  rooms.close();
+});
+
+test('a table whose host dropped is not shown until somebody present is host', async () => {
+  const { rooms, a, code } = lobby({}, { lobbyGraceMs: 10 });
+  rooms.handle(conn('b', 'Ben'), { t: 'join', code });
+  rooms.disconnect(a);
+  assert.deepEqual(rooms.waitingTables(), []);
+  await sleep(40);
+  assert.deepEqual(rooms.waitingTables(), [{ code, host: 'Ben', seats: 1, capacity: 6 }]);
+  rooms.close();
+});
+
+test('a lobby left alone stops being shown, and the host sees why', async () => {
+  const { rooms, a, code } = lobby({}, { quietLobbyMs: 60 });
+  await sleep(40);
+  rooms.handle(a, { t: 'add-bot' });
+  await sleep(40);
+  assert.equal(rooms.waitingTables().length, 1, 'using the lobby starts the wait again');
+  rooms.disconnect(a);
+  rooms.handle(a, { t: 'join', code });
+  await sleep(35);
+  assert.deepEqual(rooms.waitingTables(), [], 'reconnecting is not using it');
+  assert.equal(a.state().view.settings.listed, false);
+  assert.equal(a.state().view.quiet, true);
+  rooms.handle(a, { t: 'config', change: { listed: true } });
+  assert.equal(rooms.waitingTables().length, 1);
+  assert.equal(a.state().view.quiet, false);
+  rooms.close();
+});
+
+test('the lobby after a long game starts a fresh wait', async () => {
+  const { rooms, a, code } = lobby({}, { quietLobbyMs: 30 });
+  rooms.handle(a, { t: 'add-bot' });
+  rooms.handle(a, { t: 'start' });
+  await sleep(60);
+  rooms.rooms.get(code).game.phase = 'over';
+  assert.deepEqual(rooms.waitingTables(), []);
+  rooms.handle(a, { t: 'lobby' });
+  assert.equal(rooms.waitingTables().length, 1);
+  rooms.close();
+});
+
+test('a link to a missing, full or started table says so and marks it as gone', () => {
+  const { rooms, a, code } = lobby();
+  const refused = (id, to) => {
+    const c = conn(id);
+    rooms.handle(c, { t: 'join', code: to });
+    return c.msgs.at(-1);
+  };
+  assert.equal(refused('x', 'ZZZZ').gone, true);
+  for (let i = 0; i < 5; i += 1) rooms.handle(a, { t: 'add-bot' });
+  assert.deepEqual(refused('y', code), { t: 'error', message: 'That game is full.', gone: true });
+  rooms.handle(a, { t: 'start' });
+  assert.deepEqual(refused('z', code), { t: 'error', message: 'That game has already started.', gone: true });
+  rooms.close();
+});
+
+test('the classic deck counts as full at four', () => {
+  const { rooms, a } = lobby();
+  rooms.handle(a, { t: 'config', change: { edition: 'classic' } });
+  assert.equal(rooms.waitingTables()[0].capacity, 4);
+  for (let i = 0; i < 3; i += 1) rooms.handle(a, { t: 'add-bot' });
+  assert.deepEqual(rooms.waitingTables(), []);
+  rooms.close();
+});

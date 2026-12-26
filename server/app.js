@@ -123,7 +123,7 @@ export function createApp({ root, brand, sessionSecret, roomOptions } = {}) {
         conn.playerId = playerId;
         conn.name = cleanName(msg.name);
         rooms.rename(conn);
-        return conn.send({ t: 'welcome', playerId, now: Date.now() });
+        return conn.send({ t: 'welcome', playerId, now: Date.now(), zone: rooms.zone });
       }
       if (!conn.playerId) return conn.send({ t: 'error', message: 'Say hello first.' });
       rooms.handle(conn, msg);
